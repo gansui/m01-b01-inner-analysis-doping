@@ -1,0 +1,191 @@
+{
+  // 日志过滤级别：trace/debug/info/warn/error/off。命令行 --log-level 可覆盖
+  "log_level": "debug",
+
+  "network": {
+    // 全局带宽上限（字节/秒，发送+接收的近似总量），避免拥塞网络
+    "max_bytes_per_sec": 4096,
+    // 全局每分钟请求数硬上限，所有模块共享
+    "max_requests_per_minute": 30,
+    // 同时进行的最大连接数（修改需重启生效）
+    "max_concurrent": 2,
+    // 连接超时（毫秒）
+    "connect_timeout_ms": 3000,
+    // 读取响应超时（毫秒）
+    "read_timeout_ms": 1500,
+    // 每个响应最多读取多少字节就关闭，避免浪费带宽
+    "read_max_bytes": 512,
+    // 运行多少秒后自动退出，0 表示常驻
+    "run_seconds": 0,
+    // 每个模块每一轮随机执行 0..=该值 次；命令行 --repeat-max 可覆盖
+    "max_repeat": 5
+  },
+
+  "modules": {
+    // 明文 HTTP 标识注入：URL query/Referer/Cookie 携带假 IMEI、OAID、手机号等
+    "http_identifiers": {
+      // 是否启用
+      "enabled": true,
+      // 基础间隔（秒）
+      "interval_sec": 60,
+      // 间隔随机抖动百分比（0-90），实际间隔约 interval ± interval*jitter%
+      "jitter_percent": 40,
+      // 每轮整轮跳过的概率（0-100），模拟用户间歇性
+      "skip_percent": 10
+    },
+    // 用真实 App 的 User-Agent 发请求，命中内核 ua 规则，污染 app_daily
+    "app_ua": {
+      "enabled": true,
+      "interval_sec": 120,
+      "jitter_percent": 40,
+      "skip_percent": 15
+    },
+    // DNS 查询噪声：只使用真实可解析域名，避免 NXDOMAIN 被丢弃
+    "dns": {
+      "enabled": true,
+      "interval_sec": 90,
+      "jitter_percent": 60,
+      "skip_percent": 20
+    },
+    // TLS SNI 噪声：手写 ClientHello，污染 https_domain 画像
+    "tls_sni": {
+      "enabled": true,
+      "interval_sec": 120,
+      "jitter_percent": 60,
+      "skip_percent": 20
+    },
+    // 股票画像噪声：访问行情域名并携带随机 6 位股票代码
+    "stock": {
+      "enabled": true,
+      "interval_sec": 300,
+      "jitter_percent": 50,
+      "skip_percent": 10
+    },
+    // 智能家居画像噪声：访问 domain_dip 固定域名列表
+    "smart_home": {
+      "enabled": false,
+      "interval_sec": 600,
+      "jitter_percent": 40,
+      "skip_percent": 30
+    }
+  },
+
+  "dns": {
+    // 使用的 DNS 服务器
+    "servers": ["223.5.5.5", "119.29.29.29", "114.114.114.114"],
+    // DNS 查询域名池。必须是可真实解析的域名，NXDOMAIN 不会被采集
+    "domains": [
+      "www.baidu.com", "www.qq.com", "www.taobao.com", "www.jd.com",
+      "www.tmall.com", "www.weibo.com", "www.zhihu.com", "www.bilibili.com",
+      "www.douyin.com", "www.xiaohongshu.com", "www.meituan.com", "www.dianping.com",
+      "www.ctrip.com", "www.163.com", "www.sina.com.cn", "www.sohu.com",
+      "www.iqiyi.com", "v.qq.com", "www.youku.com", "www.mgtv.com",
+      "www.kuaishou.com", "www.pinduoduo.com", "www.alipay.com", "www.12306.cn",
+      "map.baidu.com", "www.amap.com", "www.weather.com.cn", "www.gov.cn",
+      "www.people.com.cn", "www.xinhuanet.com", "www.csdn.net", "www.cnblogs.com",
+      "github.com", "www.google.com", "www.youtube.com", "www.wikipedia.org",
+      "www.amazon.com", "www.apple.com", "www.microsoft.com"
+    ],
+    // 是否在域名前拼接随机子域（仅对下面通配解析后缀有效）
+    "use_random_subdomain": false,
+    // 会把任意子域解析成 IP 的通配域名后缀
+    "wildcard_suffixes": ["sslip.io", "nip.io"],
+    // 等待 DNS 响应超时（毫秒）
+    "timeout_ms": 1500
+  },
+
+  "http": {
+    // 明文 HTTP 靶站列表。URL 支持占位符，运行时随机填充：
+    // {latitude} {longitude} {imsi} {imei} {meid} {phone} {oaid} {idfa} {idfv}
+    // {android_id} {mac} {hmac} {caid} {bdid} {model} {device_type} {stbType}
+    // 例：?latitude={latitude}&imsi={imsi} 会被填充成随机假值
+    "targets": [
+      { "url": "http://img.baidu.com/" },
+      { "url": "http://www.msftconnecttest.com/connecttest.txt" },
+      { "url": "http://detectportal.firefox.com/success.txt?latitude={latitude}&imsi={imsi}" },
+      { "url": "http://captive.apple.com/hotspot-detect.html" },
+      { "url": "http://www.baidu.com/" },
+      { "url": "http://www.qq.com/" },
+      { "url": "http://www.taobao.com/" }
+    ],
+    // 随机 User-Agent 池
+    "user_agents": [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15"
+    ],
+    // 会被 xid.lua 采集的 query/cookie 键名，每轮随机选 2-4 个注入
+    "identifier_keys": [
+      "androidid", "android_id", "oaid", "idfa", "idfv", "imei", "imsi",
+      "meid", "mac", "hmac", "caid", "bdid", "phone", "model",
+      "device_type", "stbType", "latitude", "longitude", "longtitude"
+    ],
+    // Referer 的主机名池
+    "referer_hosts": [
+      "www.baidu.com", "www.qq.com", "www.taobao.com", "www.jd.com",
+      "www.douyin.com", "www.bilibili.com", "www.zhihu.com", "weibo.com",
+      "www.xiaohongshu.com", "www.meituan.com", "www.ctrip.com", "www.163.com"
+    ]
+  },
+
+  "stock": {
+    // coll_domain.lua 中 stock_rule 覆盖的行情域名
+    "domains": [
+      "gbapi.eastmoney.com", "quote.eastmoney.com", "stockpage.10jqka.com.cn",
+      "xueqiu.com", "www.iwencai.com", "ai.10jqka.com.cn"
+    ],
+    // 每次请求携带几个随机股票代码
+    "code_count": 1,
+    // 每次触发最少连续请求几只股票
+    "batch_min": 1,
+    // 每次触发最多连续请求几只股票
+    "batch_max": 4,
+    // 单只股票被跳过的概率（0-100）
+    "skip_percent": 20
+  },
+
+  "keywords": {
+    // 设备型号池（会填入 model 类标识）
+    "models": [
+      "iPhone 15 Pro", "iPhone 14", "iPhone 13", "SM-S9180", "SM-G9980",
+      "Pixel 7", "M2102K1C", "V2227A", "PGT-AN10", "PGZ110", "RMX3706",
+      "2201123C", "NOH-AN00", "LIO-AN00", "PDEM30", "M2012K11AC"
+    ],
+    // 品牌池
+    "brands": [
+      "Apple", "Samsung", "Xiaomi", "HUAWEI", "OPPO", "vivo",
+      "HONOR", "realme", "OnePlus", "Meizu", "Lenovo", "Motorola"
+    ],
+    // Android 版本池
+    "android_versions": ["11", "12", "13", "14"],
+    // 手机号前缀池（后 9 位随机）
+    "phone_prefixes": ["13", "14", "15", "16", "17", "18", "19"],
+    // 经度范围 [最小, 最大]
+    "lng_range": [73.0, 135.0],
+    // 纬度范围 [最小, 最大]
+    "lat_range": [18.0, 53.5],
+    // 真实 App 的 User-Agent，用于命中内核 ua 规则污染 app_daily
+    "app_uas": [
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.42.2460(0x28002A35) WeChat/arm64 Weixin NetType/WIFI Language/zh_CN ABI/arm64",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Mobile Safari/537.36 QQ/8.9.85.12605",
+      "com.ss.android.ugc.aweme/230501 (Linux; U; Android 13; zh_CN; Pixel 7; Build/TQ3A.230805.001; Cronet/TTNetVersion:1e0c2f3d 2023-08-01)",
+      "Mozilla/5.0 (Linux; U; Android 13; zh-cn; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Mobile Safari/537.36 AliApp(TB/10.30.0)",
+      "Mozilla/5.0 (Linux; U; Android 13; zh-cn; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Mobile Safari/537.36 AliApp(AP/10.5.0)",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 BiliApp/7.50.0",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 XiaoHongShu/7.80",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 AMap/13.0.0",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 Meituan/12.0.0",
+      "Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36 NeteaseMusic/8.10.0"
+    ],
+    // domain_dip.lua 的智能家居域名列表
+    "smart_home_domains": [
+      "smarthome.ctdevice.ott4china.com", "d.rsdznjj.com.cn", "l.rsdznjj.com.cn",
+      "iotpaprd.angelgroup.com.cn", "zhy.znznz.cn",
+      "post-cn-0pp1ebxgn04.mgtt.aliyuncs.com", "iot1.midea.com.cn",
+      "beli.china.app.cloud.tenda.com.cn", "beli.valley.app.cloud.tenda.com.cn"
+    ],
+    // 额外希望污染的域名，会并入 DNS 池
+    "extra_domains": []
+  }
+}
